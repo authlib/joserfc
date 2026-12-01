@@ -1,0 +1,62 @@
+.. _rfc9964:
+
+RFC 9964
+========
+
+`RFC 9964 <https://www.rfc-editor.org/rfc/rfc9964.html>`_ specifies ML-DSA
+for JOSE and COSE. ``joserfc`` implements its JOSE key and signature formats.
+Cryptographic operations are provided by ``cryptography>=48.0.0`` with an
+ML-DSA-capable backend.
+
+Signing and verification
+------------------------
+
+ML-DSA algorithms are optional and must be explicitly allowed. The JWS ``alg``
+must match the AKP key's ``alg``. Signatures use pure ML-DSA with an empty context;
+HashML-DSA and composite signatures are not part of this implementation.
+
+.. code-block:: python
+
+    from joserfc import jws
+    from joserfc.jwk import AKPKey
+
+    private_key = AKPKey.generate_key("ML-DSA-65")
+    public_key = AKPKey.import_key(private_key.as_dict())
+    algorithms = ["ML-DSA-65"]
+
+    signed = jws.serialize_compact(
+        {"alg": "ML-DSA-65"}, b"hello", private_key, algorithms=algorithms
+    )
+    verified = jws.deserialize_compact(signed, public_key, algorithms=algorithms)
+    assert verified.payload == b"hello"
+
+The same keys and explicit algorithms can be used with ``joserfc.jwt``.
+JWT claim validation remains separate from signature verification; see
+:ref:`jwt` for claim validation and application policy.
+
+Key representation
+------------------
+
+See :ref:`AKPKey` for import, generation, and export. Public JWKs contain
+``kty``, ``alg``, and ``pub``; private JWKs also contain the 32-byte seed in
+``priv``. AKP thumbprints include ``alg``, ``kty``, and ``pub``.
+
+When importing a mixed JWK Set, unsupported AKP algorithms are ignored so
+other usable keys remain available. Malformed keys for a supported ML-DSA
+algorithm raise an error.
+
+Signature sizes
+---------------
+
+============= ==================== ============================
+Algorithm     Signature bytes      Base64url signature bytes
+============= ==================== ============================
+ML-DSA-44     2,420                 3,227
+ML-DSA-65     3,309                 4,412
+ML-DSA-87     4,627                 6,170
+============= ==================== ============================
+
+An explicit algorithm allowlist configures an appropriate finite signature
+limit on its registry instance. Application-defined limits remain in effect;
+see :ref:`registry`. Complete JWTs also include their encoded header, claims,
+and separators, so their size is larger than the signature column above.

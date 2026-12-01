@@ -1,4 +1,4 @@
-:description: Usage of OctKey, RSAKey, ECKey, and OKPKey.
+:description: Usage of OctKey, RSAKey, ECKey, OKPKey, and AKPKey.
 
 .. _jwk:
 
@@ -300,6 +300,37 @@ Supported key derivation functions:
 
 - **HKDF** (recommended)
 - **PBKDF2** (password-based, may require higher iteration counts)
+
+.. _AKPKey:
+
+AKPKey
+------
+
+An :class:`AKPKey` represents an Algorithm Key Pair, as defined by
+:ref:`rfc9964`. The supported algorithms are ``ML-DSA-44``, ``ML-DSA-65``,
+and ``ML-DSA-87``. The algorithm is bound to the key's parameter set.
+
+.. code-block:: python
+
+    from joserfc import jwk
+    from joserfc.jwk import AKPKey
+
+    private_key = AKPKey.generate_key("ML-DSA-65", auto_kid=True)
+    # Equivalent generic factory:
+    another_key = jwk.generate_key("AKP", "ML-DSA-65")
+    public_jwk = private_key.as_dict()
+    public_key = jwk.import_key(public_jwk)
+
+The default algorithm for key generation is ``ML-DSA-65``. Import accepts
+JWK dictionaries, native ``cryptography`` ML-DSA keys, and PEM/DER keys.
+Private keys must retain their seed; expanded-only private keys cannot be
+represented by RFC 9964 private JWKs.
+
+An AKP JWK requires ``kty``, ``alg``, and ``pub``. A private JWK additionally
+contains ``priv``, which encodes exactly the 32-byte seed. Importing a private
+JWK verifies that its ``pub`` matches the public key derived from the seed.
+Public export omits ``priv``. Extra metadata cannot replace the key's identity
+members, and ``dict_value`` returns a copy.
 
 Key Set
 -------

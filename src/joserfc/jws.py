@@ -183,6 +183,9 @@ def deserialize_compact(
     :raises BadSignatureError: when signature verification fails
     :return: object of the CompactSignature
     """
+    if registry is None:
+        registry = construct_registry(algorithms)
+
     obj = extract_compact(to_bytes(value), payload, registry)
     if not validate_compact(obj, public_key, algorithms, registry):
         raise BadSignatureError()

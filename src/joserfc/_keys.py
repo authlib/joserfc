@@ -7,11 +7,13 @@ from ._rfc7518.ec_key import ECKey
 from ._rfc7518.oct_key import OctKey
 from ._rfc7518.rsa_key import RSAKey
 from ._rfc8037.okp_key import OKPKey
+from ._rfc9964.akp_key import AKPKey
 from .errors import (
     InvalidKeyIdError,
     InvalidKeyTypeError,
     MissingKeyError,
     MissingKeyTypeError,
+    UnsupportedKeyAlgorithmError,
 )
 from .util import to_bytes
 
@@ -20,13 +22,14 @@ __all__ = [
     "RSAKey",
     "ECKey",
     "OKPKey",
+    "AKPKey",
     "Key",
     "KeySet",
     "JWKRegistry",
     "KeySetSerialization",
 ]
 
-Key = OctKey | RSAKey | ECKey | OKPKey
+Key = OctKey | RSAKey | ECKey | OKPKey | AKPKey
 
 
 class JWKRegistry:
@@ -50,6 +53,7 @@ class JWKRegistry:
         RSAKey.key_type: RSAKey,
         ECKey.key_type: ECKey,
         OKPKey.key_type: OKPKey,
+        AKPKey.key_type: AKPKey,
     }
 
     @classmethod
@@ -61,7 +65,7 @@ class JWKRegistry:
         :param data: the key data in bytes, string, or dict.
         :param key_type: an optional key type in string.
         :param parameters: extra key parameters
-        :return: OctKey, RSAKey, ECKey, or OKPKey
+        :return: OctKey, RSAKey, ECKey, OKPKey, or AKPKey
         """
         if isinstance(data, dict) and key_type is None:
             if "kty" in data:
@@ -184,6 +188,12 @@ class KeySet:
             try:
                 keys.append(cls.registry_cls.import_key(data, parameters=parameters))
             except InvalidKeyTypeError:
+                continue
+            except UnsupportedKeyAlgorithmError:
+                # AKP is extensible: an unknown AKP algorithm must not prevent
+                # importing other usable keys (RFC 7517, Section 5).
+                if data.get("kty") != "AKP":
+                    raise
                 continue
 
         if not keys:

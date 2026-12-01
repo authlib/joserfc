@@ -24,6 +24,7 @@ The JSON Web Key (JWK) algorithms contains:
 - :ref:`RSAKey` : accepts key size in bits, ``key_size`` MUST ``>=512`` and dividable by 8.
 - :ref:`ECKey` : accepts ``crv`` with ``P-256``, ``P-384``, ``P-521``, and ``secp256k1``.
 - :ref:`OKPKey` : accepts ``crv`` with ``Ed25519``, ``Ed448``, ``X25519``, and ``X448``.
+- :ref:`AKPKey` : accepts ``alg`` with ``ML-DSA-44``, ``ML-DSA-65``, and ``ML-DSA-87``.
 
 .. _jws_algorithms:
 
@@ -31,7 +32,7 @@ JSON Web Signature
 ------------------
 
 ``joserfc.jws`` module supports algorithms from RFC7518, RFC8037,
-and RFC8812. You MUST specify the correct key type for each algorithm.
+RFC8812, RFC9864, and RFC9964. You MUST specify the correct key type for each algorithm.
 
 ============== ========== ============================
 Algorithm name Key Type      Requirements
@@ -53,6 +54,9 @@ EdDSA          OKPKey      :bdg-danger:`Deprecated`
 ES256K         ECKey       :bdg-muted:`Optional`
 Ed25519        OKPKey      :bdg-muted:`Optional`
 Ed448          OKPKey      :bdg-muted:`Optional`
+ML-DSA-44      AKPKey      :bdg-muted:`Optional`
+ML-DSA-65      AKPKey      :bdg-muted:`Optional`
+ML-DSA-87      AKPKey      :bdg-muted:`Optional`
 ============== ========== ============================
 
 .. versionadded:: 1.5.0
@@ -75,6 +79,11 @@ algorithms either by the ``algorithms`` parameter, or ``registry`` parameter.
     # or with a custom registry
     registry = jws.JWSRegistry(algorithms=["HS384"])
     jws.serialize_compact({"alg": "HS384"}, b"payload", key, registry=registry)
+
+The ML-DSA algorithms use pure ML-DSA with an empty context. They require an
+ML-DSA-capable ``cryptography`` backend and must be explicitly allowed, just
+like other optional algorithms. See :ref:`rfc9964` for an example and signature
+size considerations.
 
 .. warning::
 
