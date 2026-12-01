@@ -247,8 +247,22 @@ class TestJWECompact(TestCase):
 
     def test_decompress_zip_exceeds_size(self):
         key = OctKey.import_key({"k": "pyL42ncDFSYnenl-GiZjRw", "kty": "oct"})
-        result = encrypt_compact({"alg": "dir", "enc": "A128GCM", "zip": "DEF"}, b"h" * 300000, key)
-        self.assertRaises(ExceededSizeError, decrypt_compact, result, key)
+        max_size = 250 * 1024
+
+        exact = encrypt_compact({"alg": "dir", "enc": "A128GCM", "zip": "DEF"}, b"h" * max_size, key)
+        self.assertEqual(decrypt_compact(exact, key).plaintext, b"h" * max_size)
+
+        for size in (max_size + 1, max_size + 50, 300000):
+            result = encrypt_compact({"alg": "dir", "enc": "A128GCM", "zip": "DEF"}, b"h" * size, key)
+            self.assertRaises(ExceededSizeError, decrypt_compact, result, key)
+
+    def test_decompress_zip_incomplete_and_invalid(self):
+        from joserfc._rfc7518.jwe_zips import DeflateZipModel
+
+        zip_model = DeflateZipModel()
+        compressed = zip_model.compress(b"hello world " * 100)
+        self.assertRaises(DecodeError, zip_model.decompress, compressed[:-5])
+        self.assertRaises(DecodeError, zip_model.decompress, b"\xff\xff\xff\xff")
 
     def test_header_exceeds_size(self):
         header = json_b64encode({f"a{i}": "a" * i for i in range(1000)}).decode("utf-8")

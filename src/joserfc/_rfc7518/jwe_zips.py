@@ -1,7 +1,7 @@
 import zlib
 
 from .._rfc7516.models import JWEZipModel
-from ..errors import ExceededSizeError
+from ..errors import DecodeError, ExceededSizeError
 
 
 class DeflateZipModel(JWEZipModel):
@@ -24,9 +24,15 @@ class DeflateZipModel(JWEZipModel):
             decompressor = zlib.decompressobj()
         else:
             decompressor = zlib.decompressobj(-zlib.MAX_WBITS)
-        value = decompressor.decompress(s, self.MAX_SIZE)
-        if decompressor.unconsumed_tail:
-            raise ExceededSizeError(f"Decompressed string exceeds {self.MAX_SIZE} bytes")
+        try:
+            value = decompressor.decompress(s, self.MAX_SIZE + 1)
+            if decompressor.unconsumed_tail or len(value) > self.MAX_SIZE:
+                raise ExceededSizeError(f"Decompressed string exceeds {self.MAX_SIZE} bytes")
+            value += decompressor.flush()
+        except zlib.error as error:
+            raise DecodeError("Invalid DEFLATE data") from error
+        if not decompressor.eof:
+            raise DecodeError("Incomplete DEFLATE data")
         return value
 
 
