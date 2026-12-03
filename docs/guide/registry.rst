@@ -77,6 +77,18 @@ the global default remain authoritative. To set an application-specific cap:
     registry.max_signature_length = 4096
     # A valid ML-DSA-65 signature exceeds this cap and will be rejected.
 
+``extract_compact`` takes no ``algorithms`` argument, so without a registry it
+uses the default 1,024-byte limit and rejects ML-DSA signatures. Pass the same
+registry to both steps:
+
+.. code-block:: python
+
+    from joserfc import jws
+
+    registry = jws.JWSRegistry(algorithms=["ML-DSA-65"])
+    obj = jws.extract_compact(token.encode(), registry=registry)
+    jws.validate_compact(obj, public_key, registry=registry)
+
 Header and payload limits are separate. These parser limits do not establish
 whether a complete token will fit an HTTP header, proxy limit, or cookie.
 
