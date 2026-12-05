@@ -17,6 +17,7 @@ from ._rfc7638 import calculate_thumbprint as thumbprint
 from ._rfc8037.okp_key import OKPKey
 from ._rfc8812 import register_secp256k1
 from ._rfc9278 import calculate_thumbprint_uri as thumbprint_uri
+from ._rfc9964.akp_key import AKPKey
 from .errors import InvalidKeyTypeError, SecurityWarning
 from .registry import Header
 from .util import to_bytes
@@ -37,6 +38,7 @@ __all__ = [
     "RSAKey",
     "ECKey",
     "OKPKey",
+    "AKPKey",
     "KeySet",
     # methods
     "guess_key",
@@ -79,7 +81,7 @@ def guess_key(
     else:
         resolved_key = key
 
-    if isinstance(resolved_key, (OctKey, RSAKey, ECKey, OKPKey)):
+    if isinstance(resolved_key, (OctKey, RSAKey, ECKey, OKPKey, AKPKey)):
         return resolved_key
     elif isinstance(resolved_key, KeySet):
         headers = obj.headers()
@@ -120,12 +122,16 @@ def import_key(data: AnyKey, key_type: Literal["OKP"], parameters: KeyParameters
 
 
 @overload
+def import_key(data: AnyKey, key_type: Literal["AKP"], parameters: KeyParameters | None = None) -> AKPKey: ...
+
+
+@overload
 def import_key(data: AnyKey, key_type: None = None, parameters: KeyParameters | None = None) -> Key: ...
 
 
 def import_key(
     data: AnyKey,
-    key_type: Literal["oct", "RSA", "EC", "OKP"] | None = None,
+    key_type: Literal["oct", "RSA", "EC", "OKP", "AKP"] | None = None,
     parameters: KeyParameters | None = None,
 ) -> Key:
     """Importing a key from bytes, string, and dict. When ``value`` is a dict,
@@ -135,7 +141,7 @@ def import_key(
     :param data: the key data in bytes, string, or dict.
     :param key_type: an optional key type in string.
     :param parameters: extra key parameters
-    :return: OctKey, RSAKey, ECKey, or OKPKey
+    :return: OctKey, RSAKey, ECKey, OKPKey, or AKPKey
     """
     if isinstance(data, (str, bytes)) and key_type is None:
         warnings.warn("Using implicit key type is not recommended.", SecurityWarning, stacklevel=2)
@@ -202,8 +208,18 @@ def generate_key(
 ) -> OKPKey: ...
 
 
+@overload
 def generate_key(
-    key_type: Literal["oct", "RSA", "EC", "OKP"],
+    key_type: Literal["AKP"],
+    crv_or_size: Literal["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] | None = None,
+    parameters: KeyParameters | None = None,
+    private: bool = True,
+    auto_kid: bool = False,
+) -> AKPKey: ...
+
+
+def generate_key(
+    key_type: Literal["oct", "RSA", "EC", "OKP", "AKP"],
     crv_or_size: str | int | None = None,
     parameters: KeyParameters | None = None,
     private: bool = True,
@@ -212,6 +228,7 @@ def generate_key(
     """Generating key according to the given key type. When ``key_type`` is
     "oct" and "RSA", the second parameter SHOULD be a key size in bits.
     When ``key_type`` is "EC" and "OKP", the second
-    parameter SHOULD be a "crv" string.
+    parameter SHOULD be a "crv" string. For "AKP", it is an ML-DSA algorithm
+    name, defaulting to "ML-DSA-65".
     """
     return JWKRegistry.generate_key(key_type, crv_or_size, parameters, private, auto_kid)

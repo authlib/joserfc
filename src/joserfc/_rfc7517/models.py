@@ -263,6 +263,10 @@ class BaseKey(Generic[NativePrivateKey, NativePublicKey], metaclass=ABCMeta):
     @classmethod
     def validate_dict_key(cls, data: DictKey) -> None:
         cls.binding.validate_dict_key_registry(data, cls.param_registry)
+        # RFC 9964 binds these fully specified algorithms to the AKP key type.
+        # Leave unrelated and extension algorithms to their operation-time checks.
+        if cls.key_type != "AKP" and data.get("alg") in ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87"):
+            raise UnsupportedKeyAlgorithmError("ML-DSA requires an 'AKP' key")
         cls.binding.validate_dict_key_registry(data, cls.value_registry)
         cls.binding.validate_dict_key_use_operations(data)
 

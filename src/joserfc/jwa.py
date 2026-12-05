@@ -41,6 +41,8 @@ from ._rfc7518.jws_algs import (
 from ._rfc8037.jws_eddsa import EdDSA, EdDSAAlgorithm
 from ._rfc8812 import ES256K
 from ._rfc9864 import JWS_ALGORITHMS as RFC9864_JWS_ALGORITHMS
+from ._rfc9964 import JWS_ALGORITHMS as RFC9964_JWS_ALGORITHMS
+from ._rfc9964.jws_mldsa import MLDSAAlgorithm
 
 __all__ = [
     # JWS algorithms
@@ -52,6 +54,7 @@ __all__ = [
     "ESAlgorithm",
     "RSAPSSAlgorithm",
     "EdDSAAlgorithm",
+    "MLDSAAlgorithm",
     # JWE algorithms
     "JWE_ALG_MODELS",
     "JWE_ENC_MODELS",
@@ -81,6 +84,7 @@ JWS_ALGORITHMS = [
     EdDSA,
     ES256K,
     *RFC9864_JWS_ALGORITHMS,
+    *RFC9964_JWS_ALGORITHMS,
 ]
 
 

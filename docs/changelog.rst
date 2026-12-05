@@ -12,6 +12,22 @@ Changelog
 .. module:: joserfc
     :noindex:
 
+Unreleased
+----------
+
+- **JWK & JWS**: Add RFC 9964 AKP keys and optional ML-DSA-44, ML-DSA-65,
+  and ML-DSA-87 signatures using ``cryptography``. Private JWKs use validated
+  32-byte seeds; unsupported AKP algorithms are ignored in mixed key sets.
+- **JWS**: Derive finite signature-size limits from explicitly allowed fixed-size
+  algorithms, while retaining application-defined limits and existing defaults.
+- **JWS**: Require an explicit ``None`` key for unsecured compact JWS, instead
+  of silently ignoring a supplied key, key set, or resolver.
+- **JWK**: Add ``KeySet.import_key_set(..., public_only=True)`` to reject
+  private material in public verification key sets while preserving private
+  key-set imports by default.
+- **JWK**: Reject classical JWKs that claim an ML-DSA algorithm at import.
+- Require ``cryptography>=48.0.0`` for native ML-DSA support.
+
 1.8.0
 -----
 

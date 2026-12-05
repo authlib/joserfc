@@ -7,11 +7,14 @@ from ._rfc7518.ec_key import ECKey
 from ._rfc7518.oct_key import OctKey
 from ._rfc7518.rsa_key import RSAKey
 from ._rfc8037.okp_key import OKPKey
+from ._rfc9964.akp_key import AKPKey
 from .errors import (
     InvalidKeyIdError,
     InvalidKeyTypeError,
+    KeyParameterError,
     MissingKeyError,
     MissingKeyTypeError,
+    UnsupportedKeyAlgorithmError,
 )
 from .util import to_bytes
 
@@ -20,13 +23,14 @@ __all__ = [
     "RSAKey",
     "ECKey",
     "OKPKey",
+    "AKPKey",
     "Key",
     "KeySet",
     "JWKRegistry",
     "KeySetSerialization",
 ]
 
-Key = OctKey | RSAKey | ECKey | OKPKey
+Key = OctKey | RSAKey | ECKey | OKPKey | AKPKey
 
 
 class JWKRegistry:
@@ -50,6 +54,7 @@ class JWKRegistry:
         RSAKey.key_type: RSAKey,
         ECKey.key_type: ECKey,
         OKPKey.key_type: OKPKey,
+        AKPKey.key_type: AKPKey,
     }
 
     @classmethod
@@ -61,7 +66,7 @@ class JWKRegistry:
         :param data: the key data in bytes, string, or dict.
         :param key_type: an optional key type in string.
         :param parameters: extra key parameters
-        :return: OctKey, RSAKey, ECKey, or OKPKey
+        :return: OctKey, RSAKey, ECKey, OKPKey, or AKPKey
         """
         if isinstance(data, dict) and key_type is None:
             if "kty" in data:
@@ -174,17 +179,48 @@ class KeySet:
         return None
 
     @classmethod
-    def import_key_set(cls, value: KeySetSerialization, parameters: KeyParameters | None = None) -> Self:
+    def import_key_set(
+        cls,
+        value: KeySetSerialization,
+        parameters: KeyParameters | None = None,
+        *,
+        public_only: bool = False,
+    ) -> Self:
+        """Import a JWK Set, optionally requiring public key material only.
+
+        :param public_only: reject private or symmetric keys in a public JWKS.
+            Private members of recognized key types are rejected even when the
+            algorithm is unsupported. Unknown key types are still ignored.
+        """
         keys: list[Key] = []
 
         for data in value["keys"]:
+            if public_only:
+                key_type = data.get("kty")
+                key_cls = cls.registry_cls.key_types.get(key_type) if isinstance(key_type, str) else None
+                if key_cls is not None and any(
+                    member.private and (name in data or (parameters is not None and name in parameters))
+                    for name, member in key_cls.value_registry.items()
+                ):
+                    raise KeyParameterError("Private key material is not allowed in a public key set")
+
             # RFC 7517, Section 5: ignore a key whose "kty" is not understood
             # rather than failing the whole set (for example a post-quantum key
             # published alongside classical ones).
             try:
-                keys.append(cls.registry_cls.import_key(data, parameters=parameters))
+                key = cls.registry_cls.import_key(data, parameters=parameters)
             except InvalidKeyTypeError:
                 continue
+            except UnsupportedKeyAlgorithmError:
+                # AKP is extensible: an unknown AKP algorithm must not prevent
+                # importing other usable keys (RFC 7517, Section 5).
+                if data.get("kty") != "AKP":
+                    raise
+                continue
+
+            if public_only and key.is_private:
+                raise KeyParameterError("Private key material is not allowed in a public key set")
+            keys.append(key)
 
         if not keys:
             raise MissingKeyError("No keys to import")

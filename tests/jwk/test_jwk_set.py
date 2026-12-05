@@ -1,7 +1,9 @@
+from copy import deepcopy
 from unittest import TestCase
+from unittest.mock import patch
 
-from joserfc.errors import InvalidKeyIdError, InvalidKeyTypeError, MissingKeyError
-from joserfc.jwk import ECKey, KeySet, OctKey, RSAKey
+from joserfc.errors import InvalidKeyIdError, InvalidKeyTypeError, KeyParameterError, MissingKeyError
+from joserfc.jwk import AKPKey, ECKey, JWKRegistry, KeySet, OctKey, OKPKey, RSAKey
 from tests.keys import read_key
 
 KeySet.algorithm_keys["RS256"] = ["RSA"]
@@ -43,6 +45,94 @@ class TestKeySet(TestCase):
 
         jwks2 = KeySet.import_key_set(jwks1_data)
         self.assertEqual(len(jwks2.keys), 4)
+
+    def test_public_only_rejects_private_keys_without_changing_default_import(self):
+        keys = [
+            RSAKey.import_key(read_key("rsa-openssl-private.pem")),
+            ECKey.generate_key("P-256"),
+            OKPKey.generate_key("Ed25519"),
+            OctKey.generate_key(256),
+            *(AKPKey.generate_key(alg) for alg in ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87")),
+        ]
+        for key in keys:
+            with self.subTest(kty=key.key_type, alg=key.alg):
+                value = {"keys": [key.as_dict(private=True)]}
+                original = deepcopy(value)
+                imported = KeySet.import_key_set(value)
+                self.assertTrue(imported.keys[0].is_private)
+                self.assertEqual(KeySet.import_key_set(value, public_only=False), imported)
+                with self.assertRaises(KeyParameterError) as caught:
+                    KeySet.import_key_set(value, public_only=True)
+                self.assertEqual(
+                    str(caught.exception),
+                    "key_parameter: Private key material is not allowed in a public key set",
+                )
+                self.assertEqual(value, original)
+
+    def test_public_only_imports_mixed_public_keys_and_ignores_unknown_types(self):
+        keys = [
+            RSAKey.import_key(read_key("rsa-openssl-public.pem")),
+            ECKey.generate_key("P-256", private=False),
+            OKPKey.generate_key("Ed25519", private=False),
+            *(AKPKey.generate_key(alg, private=False) for alg in ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87")),
+        ]
+        value = {
+            "keys": [
+                {"kty": "unknown", "priv": "opaque-future-key"},
+                {"kty": ["RSA"]},
+                {"kty": 123},
+                {"kty": "AKP", "alg": "future-algorithm", "pub": "opaque-public-key"},
+                *(key.as_dict() for key in keys),
+            ]
+        }
+        original = deepcopy(value)
+        imported = KeySet.import_key_set(value, {"use": "sig"}, public_only=True)
+        self.assertEqual([key.thumbprint() for key in imported], [key.thumbprint() for key in keys])
+        self.assertTrue(all(not key.is_private for key in imported))
+        self.assertTrue(all(key.get("use") == "sig" for key in imported))
+        self.assertEqual(value, original)
+
+    def test_public_only_rejects_partial_private_material_before_import(self):
+        private_members = {
+            "RSA": ("d", "p", "q", "dp", "dq", "qi", "oth"),
+            "EC": ("d",),
+            "OKP": ("d",),
+            "AKP": ("priv",),
+            "oct": ("k",),
+        }
+        for key_type, members in private_members.items():
+            for member in members:
+                with self.subTest(kty=key_type, member=member):
+                    value = {"keys": [{"kty": key_type, member: "private-material-sentinel"}]}
+                    with self.assertRaisesRegex(KeyParameterError, "Private key material is not allowed") as caught:
+                        KeySet.import_key_set(value, public_only=True)
+                    self.assertNotIn("private-material-sentinel", str(caught.exception))
+
+    def test_public_only_rejects_private_unknown_akp_algorithm(self):
+        value = {
+            "keys": [
+                ECKey.generate_key("P-256", private=False).as_dict(),
+                {"kty": "AKP", "alg": "future-algorithm", "pub": "opaque", "priv": "private-material-sentinel"},
+            ]
+        }
+        self.assertEqual(len(KeySet.import_key_set(value).keys), 1)
+        with self.assertRaisesRegex(KeyParameterError, "Private key material is not allowed"):
+            KeySet.import_key_set(value, public_only=True)
+
+    def test_public_only_rejects_private_material_in_parameters(self):
+        value = {"keys": [ECKey.generate_key("P-256", private=False).as_dict()]}
+        parameters = {"d": "private-material-sentinel"}
+        original = deepcopy(parameters)
+        with self.assertRaisesRegex(KeyParameterError, "Private key material is not allowed"):
+            KeySet.import_key_set(value, parameters, public_only=True)
+        self.assertEqual(parameters, original)
+
+    def test_public_only_checks_keys_returned_by_the_registry(self):
+        key = ECKey.generate_key("P-256")
+        value = {"keys": [key.as_dict()]}
+        with patch.object(JWKRegistry, "import_key", return_value=key):
+            with self.assertRaisesRegex(KeyParameterError, "Private key material is not allowed"):
+                KeySet.import_key_set(value, public_only=True)
 
     def test_generate_key_set_errors(self):
         self.assertRaises(InvalidKeyTypeError, KeySet.generate_key_set, "NOT_FOUND", 2048)
