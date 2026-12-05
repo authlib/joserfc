@@ -11,6 +11,7 @@ from ._rfc9964.akp_key import AKPKey
 from .errors import (
     InvalidKeyIdError,
     InvalidKeyTypeError,
+    KeyParameterError,
     MissingKeyError,
     MissingKeyTypeError,
     UnsupportedKeyAlgorithmError,
@@ -178,15 +179,36 @@ class KeySet:
         return None
 
     @classmethod
-    def import_key_set(cls, value: KeySetSerialization, parameters: KeyParameters | None = None) -> Self:
+    def import_key_set(
+        cls,
+        value: KeySetSerialization,
+        parameters: KeyParameters | None = None,
+        *,
+        public_only: bool = False,
+    ) -> Self:
+        """Import a JWK Set, optionally requiring public key material only.
+
+        :param public_only: reject private or symmetric keys in a public JWKS.
+            Private members of recognized key types are rejected even when the
+            algorithm is unsupported. Unknown key types are still ignored.
+        """
         keys: list[Key] = []
 
         for data in value["keys"]:
+            if public_only:
+                key_type = data.get("kty")
+                key_cls = cls.registry_cls.key_types.get(key_type) if isinstance(key_type, str) else None
+                if key_cls is not None and any(
+                    member.private and (name in data or (parameters is not None and name in parameters))
+                    for name, member in key_cls.value_registry.items()
+                ):
+                    raise KeyParameterError("Private key material is not allowed in a public key set")
+
             # RFC 7517, Section 5: ignore a key whose "kty" is not understood
             # rather than failing the whole set (for example a post-quantum key
             # published alongside classical ones).
             try:
-                keys.append(cls.registry_cls.import_key(data, parameters=parameters))
+                key = cls.registry_cls.import_key(data, parameters=parameters)
             except InvalidKeyTypeError:
                 continue
             except UnsupportedKeyAlgorithmError:
@@ -195,6 +217,10 @@ class KeySet:
                 if data.get("kty") != "AKP":
                     raise
                 continue
+
+            if public_only and key.is_private:
+                raise KeyParameterError("Private key material is not allowed in a public key set")
+            keys.append(key)
 
         if not keys:
             raise MissingKeyError("No keys to import")
