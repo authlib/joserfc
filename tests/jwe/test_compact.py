@@ -315,6 +315,15 @@ class TestJWECompact(TestCase):
         obj.attach_recipient(key, {"kid": "foo"})
         self.assertEqual(obj.protected["kid"], "foo")
 
+    def test_recipient_set_alg(self):
+        key: RSAKey = load_key("rsa-openssl-private.pem")
+        protected = {"alg": "RSA-OAEP", "enc": "A128CBC-HS256"}
+        obj = CompactEncryption(protected, b"")
+        obj.attach_recipient(key)
+        assert obj.recipient is not None
+        obj.recipient.set_alg("dir")
+        self.assertEqual(obj.protected["alg"], "dir")
+
     def test_decrypt_from_other_libary(self):
         token = (
             "eyJhbGciOiAiZGlyIiwgImVuYyI6ICJBMjU2R0NNIiwgImtpZCI6ICJrLTEifQ."
