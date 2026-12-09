@@ -69,6 +69,15 @@ class TestKeyHeaders(TestCase):
 
         self.assertRaises(MissingHeaderError, jwt.encode, {}, {"sub": "a"}, KeySet([key]))
 
+    def test_alg_fills_missing_protected_header(self):
+        key = OctKey.import_key("a-valid-secret", parameters={"alg": "HS256"})
+
+        obj = jws.serialize_json({"header": {"kid": "k1"}}, b"payload", key)
+
+        self.assertEqual(_decode_segment(obj["protected"]), {"alg": "HS256"})
+        self.assertEqual(obj["header"]["kid"], "k1")
+        jws.deserialize_json(obj, key)
+
     def test_json_serialization_fills_from_key(self):
         key = ECKey.generate_key("P-256", parameters={"alg": "ES256", "kid": "k1"}, private=True)
 
