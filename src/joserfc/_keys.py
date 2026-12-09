@@ -69,7 +69,7 @@ class JWKRegistry:
             else:
                 raise MissingKeyTypeError("Missing key type")
 
-        if key_type not in cls.key_types:
+        if not isinstance(key_type, str) or key_type not in cls.key_types:
             raise InvalidKeyTypeError(f"Invalid key type: '{key_type}'")
 
         if isinstance(data, str):
@@ -97,7 +97,7 @@ class JWKRegistry:
             JWKRegistry.generate_key("RSA", 2048)
             JWKRegistry.generate_key("EC", "P-256")
         """
-        if key_type not in cls.key_types:
+        if not isinstance(key_type, str) or key_type not in cls.key_types:
             raise InvalidKeyTypeError(f"Invalid key type: '{key_type}'")
 
         key_cls = cls.key_types[key_type]
@@ -144,11 +144,18 @@ class KeySet:
         if kid is None and len(self.keys) == 1:
             return self.keys[0]
 
-        keys = [key for key in self.keys if key.kid == kid]
+        if kid is None:
+            # without a kid, look for the only key that fits the algorithm
+            algorithm = parameters.get("alg") if parameters else None
+            key_types = self.algorithm_keys.get(algorithm) if algorithm else None
+            keys = [k for k in self.keys if not key_types or k.key_type in key_types]
+        else:
+            keys = [key for key in self.keys if key.kid == kid]
+
         if parameters:
             keys = list(_filter_keys_by_parameters(keys, parameters))
 
-        if keys:
+        if keys and (kid is not None or len(keys) == 1):
             return keys[0]
         raise InvalidKeyIdError(f"No key for kid: '{kid}'")
 
