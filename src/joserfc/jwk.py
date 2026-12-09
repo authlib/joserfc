@@ -106,7 +106,7 @@ def guess_key(
         raise ValueError("Invalid key")
 
 
-def fill_headers_from_key(obj: GuestProtocol, key: KeyFlexible) -> None:
+def fill_headers_from_key(obj: GuestProtocol, key: KeyFlexible | None) -> None:
     """Fill ``alg`` and ``kid`` into a signing header from a single key.
 
     RFC 7517 section 4.4 defines ``alg`` as the algorithm intended for use with
