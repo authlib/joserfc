@@ -1,5 +1,12 @@
+python-joserfc (1.8.0) UNRELEASED; urgency=medium
+
+  * 🐞 Bug Fixes
+
+ -- vitex <info@vitexsoftware.cz>  Fri, 11 Dec 2026 00:45:48 +0100
+
 python-joserfc (1.5.0-1) unstable; urgency=medium
 
+  [ Vítězslav Dvořák ]
   * Initial Debian packaging of upstream 1.5.0.
   * Supersedes the distribution's python3-joserfc 1.1.0, which lacks the
     RFC 9864 Ed25519 and Ed448 signature algorithms. fastmcp 4.0.0b3
@@ -9,4 +16,4 @@ python-joserfc (1.5.0-1) unstable; urgency=medium
     cryptography >= 45.0.1, while the archive provides 43.0.0. Revisit
     once a newer python3-cryptography is available.
 
- -- Vítězslav Dvořák <info@vitexsoftware.cz>  Thu, 20 Aug 2026 19:03:46 +0200
+ -- vitex <info@vitexsoftware.cz>  Fri, 11 Dec 2026 00:45:09 +0100
