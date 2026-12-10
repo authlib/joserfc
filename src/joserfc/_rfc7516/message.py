@@ -141,7 +141,9 @@ def _perform_decrypt(obj: EncryptionData, registry: JWERegistry) -> None:
         cek = secrets.token_bytes(enc.cek_size // 8)
 
     if isinstance(obj, BaseJSONEncryption):
-        aad = json_b64encode(obj.protected)
+        # RFC 7516, Section 5.2, Step 14: the AAD is computed from the encoded
+        # protected header as received, not from a re-serialization of it
+        aad = obj.base64_segments.get("protected") or json_b64encode(obj.protected)
         if obj.aad:
             aad = aad + b"." + obj.base64_segments["aad"]
     else:

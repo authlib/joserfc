@@ -1,5 +1,8 @@
+import os
 from copy import deepcopy
 from unittest import TestCase
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from joserfc import jwe
 from joserfc.errors import (
@@ -12,6 +15,7 @@ from joserfc.errors import (
 from joserfc.jwa import JWEKeyEncryption
 from joserfc.jwe import FlattenedJSONEncryption, GeneralJSONEncryption
 from joserfc.jwk import ECKey, KeySet, OctKey, RSAKey
+from joserfc.util import urlsafe_b64encode
 
 
 class CountingKeyEncryption(JWEKeyEncryption):
@@ -269,3 +273,31 @@ class TestJWEJSON(TestCase):
         value = jwe.encrypt_json(obj, None)
         del value["encrypted_key"]
         self.assertRaises(DecodeError, jwe.decrypt_json, value, key)
+
+    def test_aad_uses_received_protected_header(self):
+        # RFC 7516, Section 5.2, Step 14: the AAD is the encoded protected header
+        # as received. Other implementations may serialize the protected header
+        # with whitespace, unescaped non-ASCII characters or escaped slashes.
+        raw_key = os.urandom(16)
+        key = OctKey.import_key(raw_key)
+        headers = [
+            '{"alg": "dir", "enc": "A128GCM"}',
+            '{"alg":"dir","enc":"A128GCM","kid":"schlüssel"}',
+            '{"alg":"dir","enc":"A128GCM","kid":"https:\\/\\/example.com\\/key"}',
+        ]
+        for header in headers:
+            protected = urlsafe_b64encode(header.encode("utf-8"))
+            iv = os.urandom(12)
+            encrypted = AESGCM(raw_key).encrypt(iv, b"hello", protected)
+            flattened = {
+                "protected": protected.decode("ascii"),
+                "iv": urlsafe_b64encode(iv).decode("ascii"),
+                "ciphertext": urlsafe_b64encode(encrypted[:-16]).decode("ascii"),
+                "tag": urlsafe_b64encode(encrypted[-16:]).decode("ascii"),
+            }
+            obj = jwe.decrypt_json(flattened, key, algorithms=["dir", "A128GCM"])
+            self.assertEqual(obj.plaintext, b"hello")
+
+            general = {**flattened, "recipients": [{}]}
+            obj = jwe.decrypt_json(general, key, algorithms=["dir", "A128GCM"])
+            self.assertEqual(obj.plaintext, b"hello")

@@ -82,6 +82,7 @@ def extract_general_json(data: GeneralJSONSerialization, registry: JWERegistry) 
     base64_segments, bytes_segments, aad = __extract_segments(data, registry)
 
     obj = GeneralJSONEncryption(protected, None, unprotected, aad)
+    base64_segments["protected"] = protected_segment
     obj.base64_segments = base64_segments
     obj.bytes_segments = bytes_segments
     for item in recipients:
@@ -97,6 +98,7 @@ def extract_flattened_json(data: FlattenedJSONSerialization, registry: JWERegist
     unprotected = data.get("unprotected")
     base64_segments, bytes_segments, aad = __extract_segments(data, registry)
     obj = FlattenedJSONEncryption(protected, None, unprotected, aad)
+    base64_segments["protected"] = protected_segment
     obj.base64_segments = base64_segments
     obj.bytes_segments = bytes_segments
     recipient = __extract_recipient(obj, data, registry)
