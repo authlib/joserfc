@@ -90,6 +90,12 @@ class TestOctKey(TestCase):
         }
         self.assertRaises(KeyParameterError, OctKey.import_key, data)
 
+    def test_key_ops_must_be_an_array(self):
+        # a string was accepted and matched as a substring: "unwrapKey" allowed "wrapKey"
+        for key_ops in ("unwrapKey", "sign", ["sign", "sign"], [1]):
+            data = {"kty": "oct", "k": "GawgguFyGrWKav7AX4VKUg", "key_ops": key_ops}
+            self.assertRaises(KeyParameterError, OctKey.import_key, data)
+
     def test_import_asymmetric_public_key_rejected(self):
         keys = (RSAKey.generate_key(), ECKey.generate_key(), OKPKey.generate_key())
         for key in keys:

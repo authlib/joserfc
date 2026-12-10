@@ -57,6 +57,15 @@ def in_choices(choices: list[str]) -> Callable[[str | list[str]], None]:
     return _is_one_of
 
 
+def is_key_ops(values: list[str]) -> None:
+    # https://www.rfc-editor.org/rfc/rfc7517#section-4.3
+    # "key_ops" is an array of key operation values without duplicates
+    is_list_str(values)
+    in_choices(list(JWK_OPERATION_REGISTRY))(values)
+    if len(values) != len(set(values)):
+        raise ValueError("must not contain duplicate values")
+
+
 def not_support(_: Any) -> None:
     raise ValueError("is not supported")
 
@@ -142,21 +151,7 @@ JWE_HEADER_REGISTRY = {
 JWK_PARAMETER_REGISTRY = {
     "kty": KeyParameter("Key Type", is_str, required=True),  # This member MUST be present in a JWK.
     "use": KeyParameter("Public Key Use", in_choices(["sig", "enc"])),
-    "key_ops": KeyParameter(
-        "Key Operations",
-        in_choices(
-            [
-                "sign",
-                "verify",
-                "encrypt",
-                "decrypt",
-                "wrapKey",
-                "unwrapKey",
-                "deriveKey",
-                "deriveBits",
-            ]
-        ),
-    ),
+    "key_ops": KeyParameter("Key Operations", is_key_ops),
     "alg": KeyParameter("Algorithm", is_str),
     "kid": KeyParameter("Key ID", is_str),
     "x5u": KeyParameter("X.509 URL", is_url),
