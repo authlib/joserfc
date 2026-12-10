@@ -2,8 +2,8 @@ from typing import Any
 
 from .._keys import Key
 from ..errors import DecodeError
+from ..registry import decode_protected_header
 from ..util import (
-    json_b64decode,
     json_b64encode,
     to_bytes,
     to_str,
@@ -74,7 +74,7 @@ def __represent_json_serialization(obj: BaseJSONEncryption) -> Any:
 def extract_general_json(data: GeneralJSONSerialization, registry: JWERegistry) -> GeneralJSONEncryption:
     protected_segment = to_bytes(data["protected"])
     registry.validate_protected_header_size(protected_segment)
-    protected = json_b64decode(protected_segment)
+    protected = decode_protected_header(protected_segment)
 
     unprotected = data.get("unprotected")
     recipients = data["recipients"]
@@ -93,7 +93,7 @@ def extract_general_json(data: GeneralJSONSerialization, registry: JWERegistry) 
 def extract_flattened_json(data: FlattenedJSONSerialization, registry: JWERegistry) -> FlattenedJSONEncryption:
     protected_segment = to_bytes(data["protected"])
     registry.validate_protected_header_size(protected_segment)
-    protected = json_b64decode(protected_segment)
+    protected = decode_protected_header(protected_segment)
     unprotected = data.get("unprotected")
     base64_segments, bytes_segments, aad = __extract_segments(data, registry)
     obj = FlattenedJSONEncryption(protected, None, unprotected, aad)

@@ -54,6 +54,11 @@ class TestCompact(TestCase):
         value = b"eyJhIjoiYiJ9.Zm9v.0pehoi"
         self.assertRaises(MissingAlgorithmError, deserialize_compact, value, self.key)
 
+    def test_header_not_json_object(self):
+        for header in (b'["alg"]', b'"alg"', b"1"):
+            value = urlsafe_b64encode(header) + b".Zm9v.0pehoi"
+            self.assertRaises(DecodeError, deserialize_compact, value, self.key)
+
     def test_invalid_payload(self):
         value = b"eyJhbGciOiJIUzI1NiJ9.a$b.0pehoi"
         self.assertRaises(DecodeError, deserialize_compact, value, self.key)
