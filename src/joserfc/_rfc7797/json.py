@@ -10,7 +10,8 @@ from .._rfc7515.model import FlattenedJSONSignature, GeneralJSONSignature, Heade
 from .._rfc7515.registry import JWSRegistry
 from .._rfc7515.types import FlattenedJSONSerialization, GeneralJSONSerialization, JSONSignatureDict
 from ..errors import DecodeError, InvalidHeaderValueError, UnsupportedHeaderError
-from ..util import json_b64decode, to_bytes, urlsafe_b64decode
+from ..registry import decode_protected_header
+from ..util import to_bytes, urlsafe_b64decode
 from .util import is_rfc7797_enabled
 
 
@@ -74,7 +75,7 @@ def extract_rfc7797_json(value: FlattenedJSONSerialization, registry: JWSRegistr
     if "protected" in value:
         protected_segment = to_bytes(value["protected"])
         registry.validate_header_size(protected_segment)
-        protected = json_b64decode(protected_segment)
+        protected = decode_protected_header(protected_segment)
     else:
         protected = None
 

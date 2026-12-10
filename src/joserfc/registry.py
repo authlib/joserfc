@@ -2,13 +2,29 @@ from collections.abc import Callable
 from typing import Any
 
 from .errors import (
+    DecodeError,
     InvalidHeaderValueError,
     MissingCritHeaderError,
     MissingHeaderError,
     UnsupportedHeaderError,
 )
+from .util import json_b64decode
 
 Header = dict[str, Any]
+
+
+def decode_protected_header(segment: bytes) -> Header:
+    """Decode a BASE64URL(UTF8(JSON object)) protected header segment.
+
+    :raise DecodeError: when the segment is not a base64url encoded JSON object
+    """
+    try:
+        header = json_b64decode(segment)
+    except (TypeError, ValueError) as error:
+        raise DecodeError("Invalid protected header") from error
+    if not isinstance(header, dict):
+        raise DecodeError("Invalid protected header: must be a JSON object")
+    return header
 
 
 def is_str(value: Any) -> None:

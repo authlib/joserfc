@@ -12,6 +12,7 @@ from joserfc.errors import (
 from joserfc.jwa import JWEKeyEncryption
 from joserfc.jwe import FlattenedJSONEncryption, GeneralJSONEncryption
 from joserfc.jwk import ECKey, KeySet, OctKey, RSAKey
+from joserfc.util import urlsafe_b64encode
 
 
 class CountingKeyEncryption(JWEKeyEncryption):
@@ -269,3 +270,16 @@ class TestJWEJSON(TestCase):
         value = jwe.encrypt_json(obj, None)
         del value["encrypted_key"]
         self.assertRaises(DecodeError, jwe.decrypt_json, value, key)
+
+    def test_protected_header_not_json_object(self):
+        key = OctKey.generate_key(128)
+        obj = FlattenedJSONEncryption({"enc": "A128GCM"}, b"hello")
+        obj.add_recipient({"alg": "A128KW"}, key)
+        flattened = jwe.encrypt_json(obj, None)
+        obj = GeneralJSONEncryption({"enc": "A128GCM"}, b"hello")
+        obj.add_recipient({"alg": "A128KW"}, key)
+        general = jwe.encrypt_json(obj, None)
+        for header in (b'["enc"]', b"1", b"{"):
+            protected = urlsafe_b64encode(header).decode("ascii")
+            self.assertRaises(DecodeError, jwe.decrypt_json, {**flattened, "protected": protected}, key)
+            self.assertRaises(DecodeError, jwe.decrypt_json, {**general, "protected": protected}, key)

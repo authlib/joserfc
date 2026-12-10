@@ -1,11 +1,10 @@
 from .._keys import Key
 from ..errors import (
-    DecodeError,
     MissingAlgorithmError,
     MissingEncryptionError,
 )
+from ..registry import decode_protected_header
 from ..util import (
-    json_b64decode,
     urlsafe_b64decode,
     urlsafe_b64encode,
 )
@@ -46,14 +45,11 @@ def extract_compact(value: bytes, registry: JWERegistry) -> CompactEncryption:
     registry.validate_initialization_vector_size(iv_segment)
     registry.validate_ciphertext_size(ciphertext_segment)
     registry.validate_auth_tag_size(tag_segment)
-    try:
-        protected = json_b64decode(header_segment)
-        if "alg" not in protected:
-            raise MissingAlgorithmError()
-        if "enc" not in protected:
-            raise MissingEncryptionError()
-    except (TypeError, ValueError) as err:
-        raise DecodeError("Invalid header") from err
+    protected = decode_protected_header(header_segment)
+    if "alg" not in protected:
+        raise MissingAlgorithmError()
+    if "enc" not in protected:
+        raise MissingEncryptionError()
 
     obj = CompactEncryption(protected)
     obj.base64_segments.update(

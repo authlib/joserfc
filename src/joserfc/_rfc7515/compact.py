@@ -1,11 +1,8 @@
 from typing import Any
 
-from ..errors import (
-    DecodeError,
-    MissingAlgorithmError,
-)
+from ..errors import MissingAlgorithmError
+from ..registry import decode_protected_header
 from ..util import (
-    json_b64decode,
     json_b64encode,
     urlsafe_b64decode,
     urlsafe_b64encode,
@@ -45,10 +42,7 @@ def detach_compact_content(value: str) -> str:
 
 
 def decode_header(header_segment: bytes) -> dict[str, Any]:
-    try:
-        protected: dict[str, Any] = json_b64decode(header_segment)
-        if "alg" not in protected:
-            raise MissingAlgorithmError()
-    except (TypeError, ValueError) as err:
-        raise DecodeError("Invalid header") from err
+    protected = decode_protected_header(header_segment)
+    if "alg" not in protected:
+        raise MissingAlgorithmError()
     return protected

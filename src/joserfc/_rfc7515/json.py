@@ -3,9 +3,8 @@ from collections.abc import Callable
 from typing import Any
 
 from ..errors import DecodeError, InvalidHeaderValueError
-from ..registry import reject_unprotected_crit_header
+from ..registry import decode_protected_header, reject_unprotected_crit_header
 from ..util import (
-    json_b64decode,
     json_b64encode,
     to_bytes,
     urlsafe_b64decode,
@@ -106,7 +105,7 @@ def __signature_to_member(sig: JSONSignatureDict, registry: JWSRegistry) -> Head
     if "protected" in sig:
         protected_segment = to_bytes(sig["protected"])
         registry.validate_header_size(protected_segment)
-        member.protected = json_b64decode(protected_segment)
+        member.protected = decode_protected_header(protected_segment)
     if "header" in sig:
         if not isinstance(sig["header"], dict):
             raise InvalidHeaderValueError("Invalid 'header' value: must be a JSON object")
