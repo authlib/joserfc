@@ -92,6 +92,13 @@ class TestKeySet(TestCase):
         self.assertTrue(all(key.get("use") == "sig" for key in imported))
         self.assertEqual(value, original)
 
+    def test_public_only_skips_non_dict_entries(self):
+        key = ECKey.generate_key("P-256", private=False)
+        value = {"keys": [key.as_dict(), 123, None, "invalid", []]}
+        imported = KeySet.import_key_set(value, public_only=True)
+        self.assertEqual(len(imported.keys), 1)
+        self.assertEqual(imported.keys[0].thumbprint(), key.thumbprint())
+
     def test_public_only_rejects_partial_private_material_before_import(self):
         private_members = {
             "RSA": ("d", "p", "q", "dp", "dq", "qi", "oth"),

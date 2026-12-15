@@ -195,7 +195,7 @@ class KeySet:
         keys: list[Key] = []
 
         for data in value["keys"]:
-            if public_only:
+            if public_only and isinstance(data, dict):
                 key_type = data.get("kty")
                 key_cls = cls.registry_cls.key_types.get(key_type) if isinstance(key_type, str) else None
                 if key_cls is not None and any(
