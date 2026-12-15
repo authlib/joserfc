@@ -1,4 +1,4 @@
-:description: Usage of OctKey, RSAKey, ECKey, and OKPKey.
+:description: Usage of OctKey, RSAKey, ECKey, OKPKey, and AKPKey.
 
 .. _jwk:
 
@@ -301,6 +301,41 @@ Supported key derivation functions:
 - **HKDF** (recommended)
 - **PBKDF2** (password-based, may require higher iteration counts)
 
+.. _AKPKey:
+
+AKPKey
+------
+
+An :class:`AKPKey` represents an Algorithm Key Pair, as defined by
+:ref:`rfc9964`. The supported algorithms are ``ML-DSA-44``, ``ML-DSA-65``,
+and ``ML-DSA-87``. The algorithm is bound to the key's parameter set.
+
+.. code-block:: python
+
+    from joserfc import jwk
+    from joserfc.jwk import AKPKey
+
+    private_key = AKPKey.generate_key("ML-DSA-65", auto_kid=True)
+    # Equivalent generic factory:
+    another_key = jwk.generate_key("AKP", "ML-DSA-65")
+    public_jwk = private_key.as_dict()
+    public_key = jwk.import_key(public_jwk)
+
+The default algorithm for key generation is ``ML-DSA-65``. Import accepts
+JWK dictionaries, native ``cryptography`` ML-DSA keys, and PEM/DER keys.
+Private keys must retain their seed; expanded-only private keys cannot be
+represented by RFC 9964 private JWKs.
+
+An AKP JWK requires ``kty``, ``alg``, and ``pub``. A private JWK additionally
+contains ``priv``, which encodes exactly the 32-byte seed. Importing a private
+JWK verifies that its ``pub`` matches the public key derived from the seed.
+Public export omits ``priv``. Extra metadata cannot replace the key's identity
+members, and ``dict_value`` returns a copy.
+
+The ML-DSA algorithms require ``kty: AKP``. Importing a classical JWK, such as
+an EC key, with ``alg: ML-DSA-44``, ``ML-DSA-65``, or ``ML-DSA-87`` raises
+``UnsupportedKeyAlgorithmError``.
+
 Key Set
 -------
 
@@ -357,14 +392,24 @@ An example about importing JWKS from a local file:
         data = json.load(f)
         key_set = KeySet.import_key_set(data)
 
-An example about importing JWKS from a URL:
+For a public verification JWKS, use ``public_only=True``. This rejects private
+members of recognized key types, including AKP ``priv``, RSA/EC/OKP private
+material, and symmetric ``oct`` secrets. Private members are rejected even
+when an AKP algorithm is unsupported. Unknown key types are still ignored.
+
+An example about importing a public JWKS from a URL:
 
 .. code-block:: python
 
     import requests
 
     resp = requests.get("https://example.com/jwks.json")
-    key_set = KeySet.import_key_set(resp.json())
+    key_set = KeySet.import_key_set(resp.json(), public_only=True)
+
+The default, ``public_only=False``, also accepts private key sets, such as a
+local signing-key store. Verification with an explicitly imported private
+key remains supported; use the public-only import policy when a source is
+expected to publish public keys.
 
 Key methods
 -----------

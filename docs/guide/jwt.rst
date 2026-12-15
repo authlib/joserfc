@@ -377,7 +377,7 @@ A client would usually get the public key set from a public URL, normally the
     from joserfc.jwk import KeySet
 
     resp = requests.get("https://example-site/jwks.json")
-    key_set = KeySet.import_key_set(resp.json())
+    key_set = KeySet.import_key_set(resp.json(), public_only=True)
 
     def parse_token(token_string: str) -> Token:
         return jwt.decode(token_string, key_set)
@@ -459,7 +459,7 @@ JWKs:
     def fetch_jwk_set(obj: GuestProtocol) -> Key:
         headers = obj.headers()
         resp = requests.get(headers["jku"])
-        return KeySet.import_key_set(resp.json())
+        return KeySet.import_key_set(resp.json(), public_only=True)
 
     jwt.decode(value, fetch_jwk_set)
 

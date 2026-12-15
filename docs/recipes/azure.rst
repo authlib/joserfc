@@ -130,7 +130,7 @@ key based on the kid (Key ID) in the token's header.
         # retrieve JWK Set URI
         jwks_uri = resp.json()['jwks_uri']
         resp = requests.get(jwks_uri)
-        key_set = KeySet.import_key_set(resp.json())
+        key_set = KeySet.import_key_set(resp.json(), public_only=True)
         return key_set
 
     # pass load_key as a callable key to `jwt.decode` method
@@ -153,7 +153,7 @@ Let's enhance the callable key method to improve its efficiency.
         resp = requests.get(openid_configuration_endpoint)
         jwks_uri = resp.json()['jwks_uri']
         resp = requests.get(jwks_uri)
-        return KeySet.import_key_set(resp.json())
+        return KeySet.import_key_set(resp.json(), public_only=True)
 
     def load_key(obj: CompactSignature):
         claims = json.loads(obj.payload)
@@ -195,7 +195,7 @@ access the necessary keys for token verification.
         resp = requests.get(openid_configuration_endpoint)
         jwks_uri = resp.json()['jwks_uri']
         resp = requests.get(jwks_uri)
-        return KeySet.import_key_set(resp.json())
+        return KeySet.import_key_set(resp.json(), public_only=True)
 
     claims = json.loads(obj.payload)
     key_set = fetch_key_set(claims['iss'])

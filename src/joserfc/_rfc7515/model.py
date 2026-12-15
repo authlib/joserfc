@@ -110,6 +110,8 @@ class JWSAlgModel(metaclass=ABCMeta):
     description: str
     recommended: bool = False
     security_warning: str | None = None
+    #: Fixed signature size in raw bytes, when defined by the algorithm.
+    signature_size: int | None = None
 
     key_type = "oct"
     algorithm_type: Literal["JWS"] = "JWS"

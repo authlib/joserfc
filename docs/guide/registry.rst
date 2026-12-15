@@ -52,6 +52,46 @@ An example of a custom JWE registry that only permits the usage of
     registry = JWERegistry(algorithms=["A128KW", "A128GCM"])
     # jwe.encrypt_compact(protected, payload, key, registry=registry)
 
+Signature size limits
+---------------------
+
+``JWSRegistry.max_signature_length`` limits the base64url-encoded signature
+segment before it is decoded. Its default is 1,024 bytes. When an application
+explicitly allows an algorithm with a larger fixed signature, such as ML-DSA,
+the registry instance increases this limit to accommodate the largest allowed
+signature. The default registry and classical-only registries are unchanged.
+
+.. code-block:: python
+
+    from joserfc.jws import JWSRegistry
+
+    registry = JWSRegistry(algorithms=["ML-DSA-65"])
+    assert registry.max_signature_length == 4412
+
+This also applies when passing ``algorithms=["ML-DSA-65"]`` directly to a JWS
+or JWT operation. Explicit subclass limits, instance limits, and changes to
+the global default remain authoritative. To set an application-specific cap:
+
+.. code-block:: python
+
+    registry.max_signature_length = 4096
+    # A valid ML-DSA-65 signature exceeds this cap and will be rejected.
+
+``extract_compact`` takes no ``algorithms`` argument, so without a registry it
+uses the default 1,024-byte limit and rejects ML-DSA signatures. Pass the same
+registry to both steps:
+
+.. code-block:: python
+
+    from joserfc import jws
+
+    registry = jws.JWSRegistry(algorithms=["ML-DSA-65"])
+    obj = jws.extract_compact(token.encode(), registry=registry)
+    jws.validate_compact(obj, public_key, registry=registry)
+
+Header and payload limits are separate. These parser limits do not establish
+whether a complete token will fit an HTTP header, proxy limit, or cookie.
+
 Headers
 -------
 

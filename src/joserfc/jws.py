@@ -41,7 +41,7 @@ from ._rfc7797.json import (
 )
 from ._rfc7797.json import extract_rfc7797_json as extract_flattened_json
 from ._rfc7797.util import is_rfc7797_enabled
-from .errors import BadSignatureError, MissingKeyError
+from .errors import BadSignatureError, InvalidKeyTypeError, MissingKeyError
 from .jwa import setup_jws_algorithms
 from .jwk import Key, KeyFlexible, guess_key
 from .registry import Header
@@ -106,9 +106,12 @@ def serialize_compact(
     obj = CompactSignature(protected, to_bytes(payload))
     alg: JWSAlgModel = registry.get_alg(protected["alg"])
 
-    # "none" algorithm requires no key
+    # Do not silently discard a caller's key when accepting an unsecured JWS.
     key: Key | None = None
-    if alg.name != "none":
+    if alg.name == "none":
+        if private_key is not None:
+            raise InvalidKeyTypeError("Algorithm 'none' requires key=None")
+    else:
         if private_key is None:
             raise MissingKeyError()
 
@@ -143,8 +146,10 @@ def validate_compact(
     registry.check_header(headers)
     alg: JWSAlgModel = registry.get_alg(headers["alg"])
 
-    # "none" algorithm requires no key
+    # Requiring explicit None preserves key binding even if "none" is allowed.
     if headers["alg"] == "none":
+        if public_key is not None:
+            raise InvalidKeyTypeError("Algorithm 'none' requires key=None")
         return verify_compact(obj, alg, None)
 
     if public_key is None:
@@ -183,6 +188,9 @@ def deserialize_compact(
     :raises BadSignatureError: when signature verification fails
     :return: object of the CompactSignature
     """
+    if registry is None:
+        registry = construct_registry(algorithms)
+
     obj = extract_compact(to_bytes(value), payload, registry)
     if not validate_compact(obj, public_key, algorithms, registry):
         raise BadSignatureError()

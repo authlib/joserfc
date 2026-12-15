@@ -26,6 +26,8 @@ __all__ = [
     "default_registry",
 ]
 
+_DEFAULT_MAX_SIGNATURE_LENGTH = 1024
+
 
 class JWSRegistry:
     """A registry for JSON Web Signature to keep all the supported algorithms.
@@ -51,8 +53,8 @@ class JWSRegistry:
     max_header_length: int = 512
     #: max payload content's size in bytes
     max_payload_length: int = 128000
-    #: max signature's size in bytes
-    max_signature_length: int = 1024
+    #: max base64url-encoded signature size in bytes
+    max_signature_length: int = _DEFAULT_MAX_SIGNATURE_LENGTH
 
     def __init__(
         self,
@@ -66,6 +68,23 @@ class JWSRegistry:
             self.header_registry.update(header_registry)
         self.allowed = algorithms
         self.strict_check_header = strict_check_header
+        if algorithms:
+            self._configure_signature_size(algorithms)
+
+    def _configure_signature_size(self, algorithms: Collection[str]) -> None:
+        if self.max_signature_length != _DEFAULT_MAX_SIGNATURE_LENGTH or "max_signature_length" in self.__dict__:
+            return
+
+        # An explicit subclass cap is authoritative, even if it equals the default.
+        owner = next(cls for cls in type(self).__mro__ if "max_signature_length" in cls.__dict__)
+        if owner is not JWSRegistry:
+            return
+
+        for name in algorithms:
+            alg = self.algorithms.get(name)
+            if alg is not None and alg.signature_size is not None:
+                encoded_size = (alg.signature_size * 8 + 5) // 6
+                self.max_signature_length = max(self.max_signature_length, encoded_size)
 
     @classmethod
     def register(cls, alg: JWSAlgModel) -> None:

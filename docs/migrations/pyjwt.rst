@@ -188,7 +188,7 @@ Here is an example of using the **requests** library to fetch a JWK Set.
     @functools.cache
     def fetch_jwks(url: str):
         resp = requests.get(jwks_uri)
-        return KeySet.import_key_set(resp.json())
+        return KeySet.import_key_set(resp.json(), public_only=True)
 
     key_set = fetch_jwks('https://your-domain/to/jwks.json')
     token = jwt.decode(encoded_jwt, key_set)

@@ -132,7 +132,7 @@ with open("jwks.json") as f:
 
 # Import from URL
 # resp = requests.get("https://example.com/.well-known/jwks.json")
-# key_set = KeySet.import_key_set(resp.json())
+# key_set = KeySet.import_key_set(resp.json(), public_only=True)
 
 # Generate Key Set
 key_set = KeySet.generate_key_set("EC", "P-256", count=4)
@@ -193,7 +193,7 @@ members = [
 value = jws.serialize_json(members, payload, private_key_set)
 
 # Verify usually happens on the client side, clients can fetch the public keys from a URL
-public_key_set = KeySet.import_key_set(public_jwks)
+public_key_set = KeySet.import_key_set(public_jwks, public_only=True)
 obj = jws.deserialize_json(value, public_key_set)
 print(obj.payload)  # b'secure message'
 ```
