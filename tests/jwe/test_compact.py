@@ -291,6 +291,10 @@ class TestJWECompact(TestCase):
         value = json_b64encode({"enc": "A128CBC-HS256"}) + b".b.c.d.e"
         self.assertRaises(MissingAlgorithmError, decrypt_compact, value, private_key)
 
+        for header in (b'["alg", "enc"]', b'"alg enc"', b"1"):
+            value = urlsafe_b64encode(header) + b".b.c.d.e"
+            self.assertRaises(DecodeError, decrypt_compact, value, private_key)
+
         value = json_b64encode({"alg": "RSA-OAEP"}) + b".b.c.d.e"
         self.assertRaises(MissingEncryptionError, decrypt_compact, value, private_key)
 

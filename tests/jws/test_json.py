@@ -99,6 +99,17 @@ class TestJSON(TestCase):
         value["payload"] = "a"
         self.assertRaises(DecodeError, deserialize_json, value, key)
 
+    def test_protected_header_not_json_object(self):
+        key = OctKey.import_key("secret")
+        flattened = serialize_json({"protected": {"alg": "HS256"}}, b"hello", key)
+        general = serialize_json([{"protected": {"alg": "HS256"}}], b"hello", key)
+        for header in (b'["alg"]', b"1", b"{"):
+            protected = urlsafe_b64encode(header).decode("ascii")
+            value = {**flattened, "protected": protected}
+            self.assertRaises(DecodeError, deserialize_json, value, key)
+            value = {**general, "signatures": [{**general["signatures"][0], "protected": protected}]}
+            self.assertRaises(DecodeError, deserialize_json, value, key)
+
     def test_bad_signature(self):
         member: HeaderDict = {"protected": {"alg": "ES256"}}
         key1 = load_key("ec-p256-alice.json")
