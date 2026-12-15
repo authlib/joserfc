@@ -60,6 +60,9 @@ class Recipient(Generic[KeyType]):
     def set_kid(self, kid: str) -> None:
         self.add_header("kid", kid)
 
+    def set_alg(self, alg: str) -> None:
+        self.add_header("alg", alg)
+
 
 class CompactEncryption:
     """An object to represent the JWE Compact Serialization. It is usually returned by
