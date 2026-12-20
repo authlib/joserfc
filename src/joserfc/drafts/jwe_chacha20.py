@@ -2,6 +2,7 @@ from Crypto.Cipher import ChaCha20_Poly1305
 
 from .._rfc7516.models import JWEEncModel
 from .._rfc7516.registry import JWERegistry
+from ..errors import DecodeError
 
 __all__ = ["ChaCha20EncModel", "JWE_ENC_MODELS", "register_chacha20_poly1305"]
 
@@ -27,7 +28,10 @@ class ChaCha20EncModel(JWEEncModel):
         """Key Decryption with AEAD_CHACHA20_POLY1305."""
         chacha = ChaCha20_Poly1305.new(key=cek, nonce=iv)
         chacha.update(aad)
-        return chacha.decrypt_and_verify(ciphertext, tag)
+        try:
+            return chacha.decrypt_and_verify(ciphertext, tag)
+        except ValueError as error:
+            raise DecodeError(str(error)) from error
 
 
 C20P = ChaCha20EncModel("C20P", "ChaCha20-Poly1305", 96)

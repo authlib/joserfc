@@ -102,7 +102,7 @@ class TestJWT(TestCase):
             registry=jws.JWSRegistry(),
         )
         self.assertRaises(
-            ValueError,
+            DecodeError,
             jwt.decode,
             value1,
             key,

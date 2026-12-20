@@ -1,13 +1,11 @@
 from .._keys import Key
 from ..errors import (
+    DecodeError,
     MissingAlgorithmError,
     MissingEncryptionError,
 )
-from ..registry import decode_protected_header
-from ..util import (
-    urlsafe_b64decode,
-    urlsafe_b64encode,
-)
+from ..registry import decode_protected_header, decode_segment
+from ..util import urlsafe_b64encode
 from .models import CompactEncryption, Recipient
 from .registry import JWERegistry
 
@@ -37,7 +35,7 @@ def extract_compact(value: bytes, registry: JWERegistry) -> CompactEncryption:
 
     parts = value.split(b".")
     if len(parts) != 5:
-        raise ValueError("Invalid JSON Web Encryption")
+        raise DecodeError("Invalid JSON Web Encryption")
 
     header_segment, ek_segment, iv_segment, ciphertext_segment, tag_segment = parts
     registry.validate_protected_header_size(header_segment)
@@ -62,12 +60,12 @@ def extract_compact(value: bytes, registry: JWERegistry) -> CompactEncryption:
     )
     obj.bytes_segments.update(
         {
-            "iv": urlsafe_b64decode(iv_segment),
-            "ciphertext": urlsafe_b64decode(ciphertext_segment),
-            "tag": urlsafe_b64decode(tag_segment),
+            "iv": decode_segment(iv_segment, "initialization vector"),
+            "ciphertext": decode_segment(ciphertext_segment, "ciphertext"),
+            "tag": decode_segment(tag_segment, "authentication tag"),
         }
     )
     recipient: Recipient[Key] = Recipient(obj)
-    recipient.encrypted_key = urlsafe_b64decode(ek_segment)
+    recipient.encrypted_key = decode_segment(ek_segment, "encrypted key")
     obj.recipient = recipient
     return obj

@@ -8,7 +8,7 @@ from .errors import (
     MissingHeaderError,
     UnsupportedHeaderError,
 )
-from .util import json_b64decode
+from .util import json_b64decode, urlsafe_b64decode
 
 Header = dict[str, Any]
 
@@ -25,6 +25,17 @@ def decode_protected_header(segment: bytes) -> Header:
     if not isinstance(header, dict):
         raise DecodeError("Invalid protected header: must be a JSON object")
     return header
+
+
+def decode_segment(segment: bytes, name: str) -> bytes:
+    """Decode a BASE64URL segment.
+
+    :raise DecodeError: when the segment is not base64url encoded
+    """
+    try:
+        return urlsafe_b64decode(segment)
+    except ValueError as error:
+        raise DecodeError(f"Invalid {name}") from error
 
 
 def is_str(value: Any) -> None:

@@ -2,12 +2,11 @@ from typing import Any
 
 from .._keys import Key
 from ..errors import DecodeError
-from ..registry import decode_protected_header
+from ..registry import decode_protected_header, decode_segment
 from ..util import (
     json_b64encode,
     to_bytes,
     to_str,
-    urlsafe_b64decode,
     urlsafe_b64encode,
 )
 from .models import (
@@ -117,9 +116,9 @@ def __extract_segments(
     registry.validate_ciphertext_size(base64_segments["ciphertext"])
     registry.validate_auth_tag_size(base64_segments["tag"])
     bytes_segments: dict[str, bytes] = {
-        "iv": urlsafe_b64decode(base64_segments["iv"]),
-        "ciphertext": urlsafe_b64decode(base64_segments["ciphertext"]),
-        "tag": urlsafe_b64decode(base64_segments["tag"]),
+        "iv": decode_segment(base64_segments["iv"], "initialization vector"),
+        "ciphertext": decode_segment(base64_segments["ciphertext"], "ciphertext"),
+        "tag": decode_segment(base64_segments["tag"], "authentication tag"),
     }
     if "aad" in data:
         aad_segment = to_bytes(data["aad"])
@@ -127,7 +126,7 @@ def __extract_segments(
             raise DecodeError("AAD must be omitted when empty")
         registry.validate_aad_size(aad_segment)
         base64_segments["aad"] = aad_segment
-        aad = urlsafe_b64decode(base64_segments["aad"])
+        aad = decode_segment(base64_segments["aad"], "additional authenticated data")
         bytes_segments["aad"] = aad
     else:
         aad = None
@@ -143,5 +142,5 @@ def __extract_recipient(
     if "encrypted_key" in data:
         ek_segment = to_bytes(data["encrypted_key"])
         registry.validate_encrypted_key_size(ek_segment)
-        recipient.encrypted_key = urlsafe_b64decode(ek_segment)
+        recipient.encrypted_key = decode_segment(ek_segment, "encrypted key")
     return recipient

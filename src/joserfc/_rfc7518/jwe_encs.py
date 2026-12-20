@@ -80,6 +80,8 @@ class GCMEncModel(JWEEncModel):
     # Use of an IV of size 96 bits is REQUIRED with this algorithm.
     # https://tools.ietf.org/html/rfc7518#section-5.3
     iv_size = 96
+    # The requested size of the Authentication Tag output MUST be 128 bits.
+    tag_size = 128
     recommended = True
 
     def __init__(self, key_size: int):
@@ -98,6 +100,9 @@ class GCMEncModel(JWEEncModel):
 
     def decrypt(self, ciphertext: bytes, tag: bytes, cek: bytes, iv: bytes, aad: bytes) -> bytes:
         """Key Decryption with AES GCM"""
+        if len(tag) * 8 != self.tag_size:
+            raise DecodeError("Invalid authentication tag size")
+
         cipher = Cipher(AES(cek), GCM(iv, tag))
         d = cipher.decryptor()
         d.authenticate_additional_data(aad)

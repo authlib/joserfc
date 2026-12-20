@@ -1,6 +1,7 @@
 from unittest import TestCase
 
 from joserfc.drafts.jwe_chacha20 import register_chacha20_poly1305
+from joserfc.errors import DecodeError
 from joserfc.jwe import (
     JWERegistry,
     decrypt_compact,
@@ -22,7 +23,7 @@ class TestChaCha20(TestCase):
         self.assertEqual(obj.plaintext, b"hello")
 
         key2 = OctKey.generate_key(256)
-        self.assertRaises(ValueError, decrypt_compact, encrypted_text, key2, registry=chacha_registry)
+        self.assertRaises(DecodeError, decrypt_compact, encrypted_text, key2, registry=chacha_registry)
 
     def test_dir_C20P(self):
         self.run_test_dir("C20P")
