@@ -129,6 +129,22 @@ class TestJWSErrors(TestCase):
             self.key,
         )
 
+    def test_empty_or_duplicate_crit_header(self):
+        # RFC 7515 Section 4.3: "crit" MUST NOT be empty and its values
+        # MUST NOT occur more than once.
+        for header in (
+            {"alg": "HS256", "crit": []},
+            {"alg": "HS256", "kid": "1", "crit": ["kid", "kid"]},
+            {"alg": "HS256", "b64": False, "crit": ["b64", "b64"]},
+        ):
+            self.assertRaises(
+                InvalidHeaderValueError,
+                jws.serialize_compact,
+                header,
+                "i",
+                self.key,
+            )
+
     def test_unsupported_crit_header(self):
         header = {"alg": "HS256", "bob": "a", "crit": ["bob"]}
         self.assertRaises(

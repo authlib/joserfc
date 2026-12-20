@@ -217,6 +217,12 @@ def check_crit_header(registry: HeaderRegistryDict, header: Header) -> None:
             is_list_str(header["crit"])
         except ValueError as error:
             raise InvalidHeaderValueError(f"'crit' in header {error}") from error
+        # RFC 7515 Section 4.3: "crit" MUST NOT be empty and its values
+        # MUST NOT occur more than once.
+        if not header["crit"]:
+            raise InvalidHeaderValueError("'crit' in header must not be empty")
+        if len(header["crit"]) != len(set(header["crit"])):
+            raise InvalidHeaderValueError("'crit' in header must not contain duplicate values")
         for k in header["crit"]:
             if k not in header:
                 missing_crit_headers.append(k)
