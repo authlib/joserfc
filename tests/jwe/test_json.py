@@ -263,6 +263,15 @@ class TestJWEJSON(TestCase):
         obj3 = jwe.decrypt_json(value, key)
         self.assertEqual(obj3.plaintext, plaintext)
 
+    def test_invalid_base64_members(self):
+        key = OctKey.generate_key(128)
+        obj = FlattenedJSONEncryption({"enc": "A128GCM"}, b"hello", aad=b"foo")
+        obj.add_recipient({"alg": "A128KW"}, key)
+        flattened = jwe.encrypt_json(obj, None)
+        for name in ("iv", "ciphertext", "tag", "aad", "encrypted_key"):
+            with self.subTest(name=name):
+                self.assertRaises(DecodeError, jwe.decrypt_json, {**flattened, name: "a"}, key)
+
     def test_flattened_json_without_encrypted_key(self):
         key = OctKey.generate_key(128)
         obj = FlattenedJSONEncryption({"enc": "A128CBC-HS256"}, b"hello world")

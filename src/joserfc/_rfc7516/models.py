@@ -3,7 +3,7 @@ from abc import ABCMeta, abstractmethod
 from typing import Any, ClassVar, Generic, Literal, TypeVar
 
 from .._keys import ECKey, Key, OctKey
-from ..errors import InvalidKeyLengthError, InvalidKeyTypeError
+from ..errors import DecodeError, InvalidKeyLengthError, InvalidKeyTypeError
 from ..registry import Header, HeaderRegistryDict
 
 __all__ = [
@@ -202,8 +202,8 @@ class JWEEncModel(metaclass=ABCMeta):
         return secrets.token_bytes(self.iv_size // 8)
 
     def check_iv(self, iv: bytes) -> bytes:
-        if len(iv) * 8 != self.iv_size:  # pragma: no cover
-            raise ValueError("Invalid 'iv' size")
+        if len(iv) * 8 != self.iv_size:
+            raise DecodeError("Invalid initialization vector size")
         return iv
 
     @abstractmethod

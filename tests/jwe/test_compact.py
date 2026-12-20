@@ -297,8 +297,8 @@ class TestJWECompact(TestCase):
 
     def test_invalid_compact_data(self):
         private_key: RSAKey = load_key("rsa-openssl-private.pem")
-        value = b"a.b.c.d.e.f.g"
-        self.assertRaises(ValueError, decrypt_compact, value, private_key)
+        for value in (b"", b"a.b.c", b"a.b.c.d.e.f.g"):
+            self.assertRaises(DecodeError, decrypt_compact, value, private_key)
         value = b"a.b.c.d.e"
         self.assertRaises(DecodeError, decrypt_compact, value, private_key)
 
@@ -311,6 +311,25 @@ class TestJWECompact(TestCase):
 
         value = json_b64encode({"alg": "RSA-OAEP"}) + b".b.c.d.e"
         self.assertRaises(MissingEncryptionError, decrypt_compact, value, private_key)
+
+    def test_invalid_base64_segments(self):
+        key = OctKey.generate_key(128)
+        segments = encrypt_compact({"alg": "A128KW", "enc": "A128GCM"}, b"hello", key).split(".")
+        for index in range(1, 5):
+            for segment in ("a", "AB", "AAAA=", "!!!!"):
+                with self.subTest(index=index, segment=segment):
+                    value = ".".join(segments[:index] + [segment] + segments[index + 1 :])
+                    self.assertRaises(DecodeError, decrypt_compact, value, key)
+
+    def test_invalid_iv_and_tag_size(self):
+        for enc in ("A128CBC-HS256", "A128GCM"):
+            key = OctKey.generate_key(128)
+            segments = encrypt_compact({"alg": "A128KW", "enc": enc}, b"hello", key).split(".")
+            for index in (2, 4):
+                for segment in ("", "AAAA", segments[index] + "AAAA"):
+                    with self.subTest(enc=enc, index=index, segment=segment):
+                        value = ".".join(segments[:index] + [segment] + segments[index + 1 :])
+                        self.assertRaises(DecodeError, decrypt_compact, value, key)
 
     def test_with_key_set(self):
         keys = KeySet(
