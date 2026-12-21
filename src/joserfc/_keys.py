@@ -2,6 +2,7 @@ import random
 from collections.abc import Iterator
 from typing import Any, ClassVar, Self, TypedDict, cast
 
+from ._rfc7517.models import NativeKeyBinding
 from ._rfc7517.types import AnyKey, DictKey, KeyParameters
 from ._rfc7518.ec_key import ECKey
 from ._rfc7518.oct_key import OctKey
@@ -10,9 +11,12 @@ from ._rfc8037.okp_key import OKPKey
 from .errors import (
     InvalidKeyIdError,
     InvalidKeyTypeError,
+    JoseError,
     MissingKeyError,
     MissingKeyTypeError,
+    UnsupportedKeyAlgorithmError,
 )
+from .registry import JWK_PARAMETER_REGISTRY
 from .util import to_bytes
 
 __all__ = [
@@ -175,15 +179,33 @@ class KeySet:
 
     @classmethod
     def import_key_set(cls, value: KeySetSerialization, parameters: KeyParameters | None = None) -> Self:
+        if parameters is not None:
+            # Parameters are shared by every key of the set: an invalid
+            # parameter is a caller error and must not be skipped as if a
+            # key were malformed.
+            _validate_parameters(parameters)
+
         keys: list[Key] = []
 
         for data in value["keys"]:
-            # RFC 7517, Section 5: ignore a key whose "kty" is not understood
-            # rather than failing the whole set (for example a post-quantum key
-            # published alongside classical ones).
+            # RFC 7517, Section 5: implementations SHOULD ignore JWKs that use
+            # an unknown "kty", that miss a required member, or whose values are
+            # out of the supported range. One bad key must not prevent the set
+            # from being used to verify tokens signed with a good key.
+            #
+            # Malformed material can still reach the crypto backend as KeyError,
+            # ValueError or TypeError, so catch those alongside joserfc errors.
             try:
                 keys.append(cls.registry_cls.import_key(data, parameters=parameters))
             except InvalidKeyTypeError:
+                continue
+            except UnsupportedKeyAlgorithmError:
+                # A recognized key that claims an algorithm it cannot use is a
+                # configuration error, not malformed key material: fail fast.
+                raise
+            except JoseError:
+                continue
+            except (KeyError, ValueError, TypeError):
                 continue
 
         if not keys:
@@ -206,6 +228,15 @@ class KeySet:
             keys.append(key)
 
         return cls(keys)
+
+
+def _validate_parameters(parameters: KeyParameters) -> None:
+    # Validate the shared parameters once, against the common JWK registry.
+    # The "kty" member is required by the registry; its value is irrelevant
+    # here because the actual key type is applied for each imported key.
+    data: DictKey = {"kty": "oct", **cast(DictKey, parameters)}
+    NativeKeyBinding.validate_dict_key_registry(data, JWK_PARAMETER_REGISTRY)
+    NativeKeyBinding.validate_dict_key_use_operations(data)
 
 
 def _filter_keys_by_parameters(keys: list[Key], parameters: KeyParameters) -> Iterator[Key]:
