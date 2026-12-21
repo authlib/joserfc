@@ -21,9 +21,9 @@ class HeaderMember:
 
     def __init__(self, protected: Header | None = None, header: Header | None = None):
         #: protected header
-        self.protected = protected
+        self.protected = dict(protected) if protected is not None else None
         #: unprotected header
-        self.header = header
+        self.header = dict(header) if header is not None else None
 
     def headers(self) -> Header:
         rv: Header = {}
@@ -39,6 +39,11 @@ class HeaderMember:
         if self.header is None:
             self.header = {}
         self.header["kid"] = kid
+
+    def set_alg(self, alg: str) -> None:
+        if self.protected is None:
+            self.protected = {}
+        self.protected["alg"] = alg
 
 
 class CompactSignature:
@@ -59,6 +64,9 @@ class CompactSignature:
 
     def set_kid(self, kid: str) -> None:
         self.protected["kid"] = kid
+
+    def set_alg(self, alg: str) -> None:
+        self.protected["alg"] = alg
 
 
 class FlattenedJSONSignature:

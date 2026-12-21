@@ -17,10 +17,14 @@ class TestJWSExamples(TestFixture):
         protected = data["protected"]
         payload = data["payload"]
         algorithms = [protected["alg"]]
+        expected = dict(protected)
+        if "kid" not in expected and private_key.kid:
+            # the kid of the signing key is filled into the protected header
+            expected["kid"] = private_key.kid
 
         value1 = jws.serialize_compact(protected, payload, private_key, algorithms=algorithms)
         obj1 = jws.deserialize_compact(value1, public_key, algorithms=algorithms)
-        self.assertEqual(obj1.protected, protected)
+        self.assertEqual(obj1.protected, expected)
         if "compact" in data:
             self.assertEqual(value1, data["compact"])
 
