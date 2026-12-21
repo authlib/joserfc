@@ -1,7 +1,14 @@
 from unittest import TestCase
+from unittest.mock import patch
 
-from joserfc.errors import InvalidKeyIdError, InvalidKeyTypeError, MissingKeyError
-from joserfc.jwk import ECKey, KeySet, OctKey, RSAKey
+from joserfc.errors import (
+    InvalidKeyIdError,
+    InvalidKeyTypeError,
+    KeyParameterError,
+    MissingKeyError,
+    UnsupportedKeyAlgorithmError,
+)
+from joserfc.jwk import ECKey, JWKRegistry, KeySet, OctKey, OKPKey, RSAKey
 from tests.keys import read_key
 
 KeySet.algorithm_keys["RS256"] = ["RSA"]
@@ -24,6 +31,69 @@ class TestKeySet(TestCase):
         key_set = KeySet.import_key_set(jwks)
         self.assertEqual(len(key_set.keys), 1)
         self.assertEqual(key_set.keys[0].kid, "classical")
+
+    def test_import_key_set_ignores_malformed_keys(self):
+        # RFC 7517 Section 5: an unknown curve, a missing member, invalid
+        # base64url and an off-curve point are all reasons to ignore a key.
+        ec = ECKey.generate_key("P-256").as_dict(private=False)
+        okp = OKPKey.generate_key("Ed25519").as_dict(private=False)
+        rsa = RSAKey.generate_key(2048).as_dict(private=False)
+        valid = OctKey.import_key("a-valid-secret").as_dict(private=False)
+        valid["kid"] = "valid"
+
+        unknown_ec_crv = {**ec, "crv": "P-9999", "kid": "unknown-ec-crv"}
+        unknown_okp_crv = {**okp, "crv": "Ed9999", "kid": "unknown-okp-crv"}
+        ec_without_x = {key: value for key, value in ec.items() if key != "x"}
+        rsa_without_n = {key: value for key, value in rsa.items() if key != "n"}
+        rsa_bad_n = {**rsa, "n": "not*base64url", "kid": "bad-rsa-n"}
+        off_curve = {**ec, "x": "A" * 43, "kid": "off-curve"}
+
+        jwks = {
+            "keys": [
+                unknown_ec_crv,
+                unknown_okp_crv,
+                ec_without_x,
+                rsa_without_n,
+                rsa_bad_n,
+                off_curve,
+                valid,
+            ]
+        }
+        key_set = KeySet.import_key_set(jwks)
+        self.assertEqual(len(key_set.keys), 1)
+        self.assertEqual(key_set.keys[0].kid, "valid")
+
+    def test_import_key_set_all_malformed_raises(self):
+        jwks = {"keys": [{"kty": "EC", "crv": "P-256"}]}
+        self.assertRaises(MissingKeyError, KeySet.import_key_set, jwks)
+
+    def test_import_key_set_validates_shared_parameters(self):
+        valid = OctKey.import_key("a-valid-secret").as_dict(private=False)
+
+        # An invalid parameter is a caller error, not a malformed key.
+        with self.assertRaises(KeyParameterError):
+            KeySet.import_key_set({"keys": [valid]}, {"use": "bad"})
+
+        with self.assertRaises(KeyParameterError):
+            KeySet.import_key_set({"keys": [valid]}, {"use": "sig", "key_ops": ["encrypt"]})
+
+        key_set = KeySet.import_key_set({"keys": [valid]}, {"use": "sig"})
+        self.assertEqual(key_set.keys[0].get("use"), "sig")
+
+    def test_import_key_set_still_skips_malformed_keys_with_parameters(self):
+        valid = OctKey.import_key("a-valid-secret").as_dict(private=False)
+        jwks = {"keys": [{"kty": "EC", "crv": "P-256"}, valid]}
+        key_set = KeySet.import_key_set(jwks, {"use": "sig"})
+        self.assertEqual(len(key_set.keys), 1)
+        self.assertEqual(key_set.keys[0].get("use"), "sig")
+
+    def test_import_key_set_does_not_skip_unsupported_algorithm(self):
+        # A recognized key that claims an algorithm it cannot use is a
+        # configuration error and must fail fast instead of being dropped.
+        key = ECKey.generate_key("P-256", private=False).as_dict()
+        with patch.object(JWKRegistry, "import_key", side_effect=UnsupportedKeyAlgorithmError("unsupported")):
+            with self.assertRaises(UnsupportedKeyAlgorithmError):
+                KeySet.import_key_set({"keys": [key]})
 
     def test_generate_and_import_key_set(self):
         jwks1 = KeySet.generate_key_set("RSA", 2048)
