@@ -87,6 +87,24 @@ class TestKeyHeaders(TestCase):
         self.assertEqual(obj["header"]["kid"], "k1")
         jws.deserialize_json(obj, key)
 
+    def test_serialize_compact_keeps_header_unchanged(self):
+        key = OctKey.import_key("a-valid-secret", parameters={"alg": "HS256", "kid": "k1"})
+        header = {}
+
+        jws.serialize_compact(header, b"payload", key)
+
+        self.assertEqual(header, {})
+
+    def test_serialize_json_keeps_member_headers_unchanged(self):
+        key = OctKey.import_key("a-valid-secret", parameters={"alg": "HS256", "kid": "k1"})
+        protected = {}
+        header = {}
+
+        jws.serialize_json({"protected": protected, "header": header}, b"payload", key)
+
+        self.assertEqual(protected, {})
+        self.assertEqual(header, {})
+
     def test_general_json_serialization_fills_from_key(self):
         key = OctKey.import_key("a-valid-secret", parameters={"alg": "HS256", "kid": "k1"})
 

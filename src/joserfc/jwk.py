@@ -119,7 +119,7 @@ def fill_headers_from_key(obj: GuestProtocol, key: KeyFlexible | None) -> None:
     case. A KeySet or a key callable cannot be resolved without an ``alg`` in
     the header, so this helper leaves those untouched.
     """
-    if not isinstance(key, (OctKey, RSAKey, ECKey, OKPKey)):
+    if not isinstance(key, Key):
         return
 
     headers = obj.headers()

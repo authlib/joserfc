@@ -21,9 +21,9 @@ class HeaderMember:
 
     def __init__(self, protected: Header | None = None, header: Header | None = None):
         #: protected header
-        self.protected = protected
+        self.protected = dict(protected) if protected is not None else None
         #: unprotected header
-        self.header = header
+        self.header = dict(header) if header is not None else None
 
     def headers(self) -> Header:
         rv: Header = {}

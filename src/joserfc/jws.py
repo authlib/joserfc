@@ -100,6 +100,8 @@ def serialize_compact(
     if registry is None:
         registry = construct_registry(algorithms)
 
+    # fill_headers_from_key mutates the protected header, keep the caller's dict intact
+    protected = dict(protected)
     is_rfc7797 = is_rfc7797_enabled(protected)
     obj = CompactSignature(protected, to_bytes(payload))
     fill_headers_from_key(obj, private_key)
