@@ -310,3 +310,8 @@ class TestJWTClaims(TestCase):
         self.assertRaises(MissingClaimError, claims_requests.validate, {"custom_claim": None})
         for value in blank_values:
             self.assertRaises(InvalidClaimError, claims_requests.validate, {"custom_claim": value})
+
+    def test_empty_values_allowlist_rejects_claim(self):
+        registry = jwt.JWTClaimsRegistry(role={"values": []})
+        self.assertRaises(InvalidClaimError, registry.validate, {"role": "admin"})
+        self.assertRaises(InvalidClaimError, registry.validate, {"role": ["admin"]})

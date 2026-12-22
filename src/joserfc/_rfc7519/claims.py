@@ -66,7 +66,7 @@ class BaseClaimsRegistry:
 
         option_values = option.get("values")
 
-        if option_values:
+        if option_values is not None:
             if isinstance(value, list):
                 if not any(v in value for v in option_values):
                     raise InvalidClaimError(claim_name)
